@@ -5,7 +5,7 @@ include(FetchContent)
 FetchContent_Declare(
   CMakeModules
   GIT_REPOSITORY "https://github.com/ZIMO-Elektronik/CMakeModules"
-  GIT_TAG v0.12.4
+  GIT_TAG v0.14.1
   SOURCE_DIR ${CMAKE_BINARY_DIR}/CMakeModules)
 FetchContent_MakeAvailable(CMakeModules)
 
@@ -404,7 +404,7 @@ if(NOT TARGET Qt::BreezeStyleSheets)
 endif()
 
 if(NOT TARGET Qt::ESPFlasher)
-  cpmaddpackage("gh:higaski/QtESPFlasher@1.11.0")
+  cpmaddpackage("gh:higaski/QtESPFlasher@2.2.0")
 endif()
 
 if(NOT TARGET QuaZip::QuaZip)
@@ -414,7 +414,7 @@ if(NOT TARGET QuaZip::QuaZip)
     GITHUB_REPOSITORY
     "stachenov/quazip"
     VERSION
-    1.7.0
+    1.7.2
     SYSTEM
     ON
     OPTIONS
@@ -501,7 +501,8 @@ if(CMAKE_BUILD_TYPE STREQUAL Release)
     POST_BUILD
     COMMAND
       ${CMAKE_COMMAND} -E tar "cf"
-      Flasher-${PROJECT_VERSION}${IDENTIFIERS_FROM_GIT}-${CMAKE_SYSTEM_NAME}-x64.zip --format=zip *
+      Flasher-${PROJECT_VERSION}${IDENTIFIERS_FROM_GIT}-${CMAKE_SYSTEM_NAME}-x64.zip
+      --format=zip *
     WORKING_DIRECTORY ${TARGET_DIR})
 endif()
 

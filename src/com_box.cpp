@@ -20,6 +20,7 @@
 /// \date   05/11/2024
 
 #include "com_box.hpp"
+#include <QDebug>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QSerialPortInfo>
@@ -89,45 +90,52 @@ void ComBox::binaries(QVector<Bin> bins) { _bins = bins; }
 
 /// Start/stop button slot
 ///
-/// \param  start
+/// \param  start Button state
 void ComBox::startStopButtonClicked(bool start) {
-  // Start thread
+  // Start erase then flash phase
   if (start) {
+    // Previous thread still running
+    if (_thread) {
+      _start_stop_button->setChecked(true);
+      return;
+    }
+
     _start_stop_button->setText("Stop");
-
-    QString const port{_port_combobox->currentText()};
-    QString const baud{_baud_combobox->currentText()};
-
     _thread = new QThread;
-    _esp_flasher = new EspFlasher{
-      "esp32s3", port, baud, "no_reset", "no_reset", "", "", _bins};
+    _esp_flasher = new EspFlasher{"esp32s3",
+                                  _port_combobox->currentText(),
+                                  _baud_combobox->currentText(),
+                                  "no_reset",
+                                  "no_reset",
+                                  "",
+                                  "",
+                                  _bins};
     _esp_flasher->moveToThread(_thread);
-
-    // Thread starts loader
-    connect(_thread,
-            &QThread::started,
-            _esp_flasher,
-            qOverload<>(&EspFlasher::flash));
-
-    // When loader finishes, quit thread and delete loader
-    connect(_esp_flasher, &EspFlasher::finished, _thread, &QThread::quit);
+    connect(_thread, &QThread::started, _esp_flasher, [flasher = _esp_flasher] {
+      auto* thread{QThread::currentThread()};
+      if (!thread->isInterruptionRequested() &&
+          flasher->erase() == ESP_LOADER_SUCCESS &&
+          !thread->isInterruptionRequested())
+        flasher->flash();
+      flasher->deleteLater();
+    });
     connect(_esp_flasher,
-            &EspFlasher::finished,
-            _esp_flasher,
-            &EspFlasher::deleteLater);
-
-    // When thread finished, delete thread
+            &QObject::destroyed,
+            _thread,
+            &QThread::quit,
+            Qt::DirectConnection);
     connect(_thread, &QThread::finished, _thread, &QThread::deleteLater);
-
-    // Once thread is destroyed, reset button
-    connect(_thread, &QThread::destroyed, [this] {
+    connect(_thread, &QObject::destroyed, this, [this] {
       _start_stop_button->setChecked(false);
       _start_stop_button->setText("Start");
+      _start_stop_button->setEnabled(true);
     });
 
     _thread->start();
   }
-  // Stop running thread
-  else if (_thread->isRunning())
-    _thread->requestInterruption();
+  // Stop
+  else if (_thread) {
+    _start_stop_button->setEnabled(false);
+    if (_thread->isRunning()) _thread->requestInterruption();
+  }
 }
